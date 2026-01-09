@@ -1,0 +1,74 @@
+version: '3.8'
+
+services:
+  # PHP-FPM 應用服務
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: meal-app
+    restart: unless-stopped
+    working_dir: /var/www
+    volumes:
+      - ./src:/var/www
+      - ./docker/php/local.ini:/usr/local/etc/php/conf.d/local.ini
+    networks:
+      - meal-network
+    depends_on:
+      - db
+
+  # Nginx 網頁伺服器
+  webserver:
+    image: nginx:alpine
+    container_name: meal-webserver
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+    volumes:
+      - ./src:/var/www
+      - ./docker/nginx/conf.d:/etc/nginx/conf.d
+    networks:
+      - meal-network
+    depends_on:
+      - app
+
+  # MySQL 資料庫
+  db:
+    image: mysql:8.0
+    container_name: meal-db
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: order_food
+      MYSQL_ROOT_PASSWORD: secret
+      MYSQL_USER: meal_user
+      MYSQL_PASSWORD: meal_password
+    ports:
+      - "3306:3306"
+    volumes:
+      - dbdata:/var/lib/mysql
+      - ./docker/mysql/my.cnf:/etc/mysql/conf.d/my.cnf
+    networks:
+      - meal-network
+
+  # phpMyAdmin (開發用)
+  phpmyadmin:
+    image: phpmyadmin:latest
+    container_name: meal-phpmyadmin
+    restart: unless-stopped
+    ports:
+      - "8081:80"
+    environment:
+      PMA_HOST: db
+      MYSQL_ROOT_PASSWORD: secret
+    networks:
+      - meal-network
+    depends_on:
+      - db
+
+networks:
+  meal-network:
+    driver: bridge
+
+volumes:
+  dbdata:
+    driver: local
